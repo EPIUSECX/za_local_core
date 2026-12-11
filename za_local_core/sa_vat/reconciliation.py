@@ -253,6 +253,34 @@ def verify_live_ledger(vat_return, settings) -> None:
 		frappe.throw(_("VAT source documents or GL entries changed after the snapshot; refresh the return."))
 
 
+def get_unread_vat_ledger_entries(company: str, from_date, to_date, accounts, read_voucher_types):
+	"""Posted VAT ledger rows of the period whose voucher type the working paper does not read."""
+	if not accounts:
+		return []
+	return frappe.get_all(
+		"GL Entry",
+		filters={
+			"company": company,
+			"posting_date": ["between", [from_date, to_date]],
+			"account": ["in", sorted(accounts)],
+			"voucher_type": ["not in", list(read_voucher_types)],
+			"is_cancelled": 0,
+		},
+		fields=[
+			"name",
+			"voucher_type",
+			"voucher_no",
+			"posting_date",
+			"account",
+			"debit",
+			"credit",
+			"modified",
+			"company",
+		],
+		order_by="posting_date asc, creation asc",
+	)
+
+
 def get_invoice_gl_entries(voucher_type: str, voucher_no: str, account):
 	accounts = [account] if isinstance(account, str) else list(account)
 	return frappe.get_all(
