@@ -20,9 +20,9 @@ from za_local_core.sa_localisation_core.doctype.za_filing.za_filing import ZAFil
 
 class TestRPCContract(IntegrationTestCase):
 	def test_read_endpoints_are_get_only(self):
-		self.assertEqual(_allowed_methods(get_company_readiness), {"GET"})
-		self.assertEqual(_allowed_methods(is_wiki_available), {"GET"})
-		self.assertEqual(_allowed_methods(get_guide_status), {"GET"})
+		# Frappe 16.65 lets a GET endpoint also answer QUERY, the safe method with a body.
+		for endpoint in (get_company_readiness, is_wiki_available, get_guide_status):
+			self.assertIn(_allowed_methods(endpoint), ({"GET"}, {"GET", "QUERY"}))
 
 	def test_desk_page_states_an_http_method_each_endpoint_allows(self):
 		"""``frappe.call`` defaults to POST, and Frappe rejects a method an endpoint

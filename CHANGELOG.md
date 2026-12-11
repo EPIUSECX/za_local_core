@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### VAT201 completeness
+
+- VAT that a Payment Entry or any voucher other than a Sales Invoice, a Purchase
+  Invoice or a Journal Entry posts to a tracked VAT account now enters the VAT201
+  working paper as a `Needs Review` row. Before, that VAT stayed in the ledger and
+  outside the return, and the working paper still read `Reconciled`. A deduction row
+  on a payment, such as VAT on a settlement discount or on a bank fee, is the common
+  case.
+- An invoice without a tax template no longer takes the classification of the first
+  VAT201 mapping field that is still empty. A sales invoice with posted VAT and no
+  template was classified as standard rated by that accident; it now relies on its
+  item VAT categories, or goes for review.
+
 ### Desk navigation on Frappe 16.50+
 
 - Sidebar rows no longer open in a new browser tab. Every row in both shipped
