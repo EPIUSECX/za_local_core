@@ -9,6 +9,10 @@ def has_app_permission() -> bool:
 	"""Show the shared shell when the user can access any installed SA domain."""
 	if frappe.session.user == "Administrator":
 		return True
+	# Website Users cannot open the desk, so the tile would only send them to "Not Permitted".
+	# Reading Salary Slip, which the Employee role grants, is not enough to show it.
+	if frappe.get_cached_value("User", frappe.session.user, "user_type") != "System User":
+		return False
 	roles = set(frappe.get_roles())
 	if roles & {
 		"System Manager",

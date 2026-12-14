@@ -1,6 +1,7 @@
 """Regression coverage for the shared South African Desk shell."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.classes import IntegrationTestCase, UnitTestCase
@@ -226,3 +227,48 @@ class TestShippedSidebars(UnitTestCase):
 					self.assertIn(
 						report["report_name"], linked, f"{report['report_name']} is not in the sidebar"
 					)
+
+
+class TestAppsScreenPermission(UnitTestCase):
+	"""The tile is the only one a Website User sees if it shows for them, and its route is the desk."""
+
+	def _shows_tile(self, user, user_type, roles=(), readable=()):
+		from za_local_core.api import has_app_permission
+
+		with (
+			patch("frappe.session", frappe._dict(user=user)),
+			patch("frappe.get_cached_value", return_value=user_type),
+			patch("frappe.get_roles", return_value=list(roles)),
+			patch("frappe.db.exists", return_value=True),
+			patch("frappe.has_permission", side_effect=lambda doctype, *a, **k: doctype in readable),
+		):
+			return has_app_permission()
+
+	def test_a_website_user_who_can_read_salary_slips_does_not_see_the_tile(self):
+		self.assertFalse(
+			self._shows_tile(
+				"staff@example.com", "Website User", roles=["Employee"], readable={"Salary Slip"}
+			)
+		)
+
+	def test_a_website_user_with_a_compliance_role_does_not_see_the_tile(self):
+		self.assertFalse(
+			self._shows_tile("staff@example.com", "Website User", roles=["ZA Compliance Manager"])
+		)
+
+	def test_guest_does_not_see_the_tile(self):
+		self.assertFalse(self._shows_tile("Guest", "Website User"))
+
+	def test_a_desk_user_who_can_read_a_payroll_record_sees_the_tile(self):
+		self.assertTrue(
+			self._shows_tile("hr@example.com", "System User", roles=["HR User"], readable={"Salary Slip"})
+		)
+
+	def test_a_desk_user_with_a_compliance_role_sees_the_tile(self):
+		self.assertTrue(self._shows_tile("c@example.com", "System User", roles=["ZA Compliance User"]))
+
+	def test_a_desk_user_with_no_localisation_access_does_not_see_the_tile(self):
+		self.assertFalse(self._shows_tile("sales@example.com", "System User", roles=["Sales User"]))
+
+	def test_administrator_always_sees_the_tile(self):
+		self.assertTrue(self._shows_tile("Administrator", "System User"))
