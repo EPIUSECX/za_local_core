@@ -97,6 +97,77 @@ class TestReferenceCompanyRegressions(IntegrationTestCase):
 		gl_filters = next(kwargs["filters"] for doctype, kwargs in calls if doctype == "GL Entry")
 		self.assertEqual(0, gl_filters["is_cancelled"])
 
+	def test_vat201_sends_vat_from_unread_vouchers_for_review(self):
+		"""VAT posted by a Payment Entry stayed in the ledger, outside a return that read Reconciled."""
+		doc = frappe.get_doc(
+			{
+				"doctype": "VAT201 Return",
+				"company": self.za_company,
+				"from_date": "2026-09-01",
+				"to_date": "2026-10-31",
+			}
+		)
+		entry = frappe._dict(
+			name="_Regression GL",
+			voucher_type="Payment Entry",
+			voucher_no="_Regression PAY",
+			posting_date="2026-09-15",
+			account="_Regression Output VAT",
+			debit=3.75,
+			credit=0,
+			modified="2026-09-15 12:00:00",
+			company=self.za_company,
+		)
+		settings = SimpleNamespace(
+			vat_accounts=[SimpleNamespace(account="_Regression Input VAT")],
+			output_vat_account="_Regression Output VAT",
+		)
+		with patch(
+			"za_local_core.sa_vat.doctype.vat201_return.vat201_return.get_unread_vat_ledger_entries",
+			return_value=[entry],
+		) as query:
+			rows = VAT201Return.get_unread_ledger_rows(doc, settings)
+
+		accounts, read_voucher_types = query.call_args.args[3:5]
+		self.assertEqual({"_Regression Input VAT", "_Regression Output VAT"}, accounts)
+		self.assertEqual(("Sales Invoice", "Purchase Invoice", "Journal Entry"), read_voucher_types)
+		self.assertEqual(1, len(rows))
+		self.assertEqual("Needs Review", rows[0]["classification_status"])
+		self.assertIsNone(rows[0]["classification"])
+		self.assertIn("Payment Entry", rows[0]["classification_issue"])
+		self.assertEqual(3.75, rows[0]["tax_amount"])
+		self.assertEqual(3.75, rows[0]["gl_tax_amount"])
+		self.assertEqual("_Regression GL", rows[0]["gl_entry"])
+
+	def test_unread_vat_ledger_query_reads_only_live_rows_of_other_vouchers(self):
+		from za_local_core.sa_vat.reconciliation import get_unread_vat_ledger_entries
+
+		read_voucher_types = ("Sales Invoice", "Purchase Invoice", "Journal Entry")
+		with patch("frappe.get_all", return_value=[]) as get_all:
+			get_unread_vat_ledger_entries(
+				self.za_company, "2026-09-01", "2026-10-31", {"_Regression VAT"}, read_voucher_types
+			)
+			self.assertEqual([], get_unread_vat_ledger_entries(self.za_company, None, None, set(), ()))
+		get_all.assert_called_once()
+		filters = get_all.call_args.kwargs["filters"]
+		self.assertEqual(["not in", list(read_voucher_types)], filters["voucher_type"])
+		self.assertEqual(["in", ["_Regression VAT"]], filters["account"])
+		self.assertEqual(0, filters["is_cancelled"])
+
+	def test_invoice_without_a_template_matches_no_vat201_mapping(self):
+		"""An invoice with no template matched the first mapping field that was still empty."""
+		doc = frappe.get_doc({"doctype": "VAT201 Return", "company": self.za_company})
+		settings = SimpleNamespace(standard_rate_non_capital="_Regression Sales Template")
+
+		self.assertIsNone(VAT201Return.get_template_classification(doc, settings, None, "Sales Invoice"))
+		self.assertIsNone(VAT201Return.get_template_classification(doc, settings, "", "Sales Invoice"))
+		self.assertEqual(
+			"Output - A Standard rate (excl capital goods)",
+			VAT201Return.get_template_classification(
+				doc, settings, "_Regression Sales Template", "Sales Invoice"
+			),
+		)
+
 	def test_cancelled_filing_releases_its_period_key(self):
 		"""VAT-6: a cancelled ZA Filing kept its unique key, so the amended VAT201 could not file."""
 		doc = frappe.new_doc("ZA Filing")

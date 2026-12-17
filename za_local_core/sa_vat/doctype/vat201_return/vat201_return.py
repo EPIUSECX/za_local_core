@@ -17,6 +17,7 @@ from za_local_core.sa_vat.periods import (
 from za_local_core.sa_vat.reconciliation import (
 	enrich_invoice_rows,
 	enrich_journal_row,
+	get_unread_vat_ledger_entries,
 	set_parent_reconciliation,
 	stamp_snapshot,
 	verify_live_ledger,
@@ -45,6 +46,9 @@ PURCHASE_INPUT_CLASSIFICATIONS = {
 	INPUT_OTHER_IMPORTED,
 }
 
+
+# The vouchers this working paper reads. VAT posted by any other voucher is sent for review.
+READ_VOUCHER_TYPES = ("Sales Invoice", "Purchase Invoice", "Journal Entry")
 
 CAPITAL_INPUT_CLASSIFICATIONS = {INPUT_CAPITAL_LOCAL, INPUT_CAPITAL_IMPORTED}
 IMPORTED_INPUT_CLASSIFICATIONS = {INPUT_CAPITAL_IMPORTED, INPUT_OTHER_IMPORTED}
@@ -543,6 +547,7 @@ class VAT201Return(Document):
 		rows.extend(self.get_sales_invoice_rows(settings))
 		rows.extend(self.get_purchase_invoice_rows(settings))
 		rows.extend(self.get_journal_entry_rows(settings))
+		rows.extend(self.get_unread_ledger_rows(settings))
 
 		self.transactions = []
 		for row in rows:
@@ -710,12 +715,50 @@ class VAT201Return(Document):
 			rows.extend(invoice_rows)
 		return rows
 
-	def get_journal_entry_rows(self, settings):
-		rows = []
+	def get_tracked_tax_accounts(self, settings) -> set[str]:
 		vat_account_rows = getattr(settings, "vat_accounts", None) or getattr(settings, "tax_accounts", [])
 		tax_accounts = {row.account for row in vat_account_rows if row.account}
 		tax_accounts.update(get_input_vat_accounts(settings))
 		tax_accounts.discard(None)
+		return tax_accounts
+
+	def get_unread_ledger_rows(self, settings):
+		"""VAT posted by a voucher this working paper does not read is sent for review.
+
+		The totals come from invoices and journals. VAT that a Payment Entry or another
+		voucher posts to a tracked VAT account would otherwise stay in the ledger, outside
+		the return, while the working paper still reads Reconciled.
+		"""
+		tax_accounts = self.get_tracked_tax_accounts(settings)
+		tax_accounts.add(getattr(settings, "output_vat_account", None))
+		tax_accounts.discard(None)
+		rows = []
+		for entry in get_unread_vat_ledger_entries(
+			self.company, self.from_date, self.to_date, tax_accounts, READ_VOUCHER_TYPES
+		):
+			tax_amount = flt(entry.debit) or -flt(entry.credit)
+			transaction = self.make_transaction_row(
+				voucher_type=entry.voucher_type,
+				voucher_no=entry.voucher_no,
+				posting_date=entry.posting_date,
+				gl_entry=entry.name,
+				tax_account_debit=flt(entry.debit),
+				tax_account_credit=flt(entry.credit),
+				tax_amount=tax_amount,
+				incl_tax_amount=tax_amount,
+				classification_status=NEEDS_REVIEW,
+				classification_issue=_(
+					"VAT posted to {0} by a {1} is not read into the VAT201 working paper. Post this VAT through a Sales Invoice, a Purchase Invoice or a Journal Entry, or reverse it."
+				).format(entry.account, _(entry.voucher_type)),
+				classification_debugging=f"Unread voucher type {entry.voucher_type}",
+			)
+			enrich_journal_row(transaction, entry)
+			rows.append(transaction)
+		return rows
+
+	def get_journal_entry_rows(self, settings):
+		rows = []
+		tax_accounts = self.get_tracked_tax_accounts(settings)
 		classified_accounts = set(
 			frappe.get_all(
 				"Account",
@@ -863,6 +906,9 @@ class VAT201Return(Document):
 		return frappe.db.get_value("Account", account, fieldname)
 
 	def get_template_classification(self, settings, template, reference_doctype):
+		# An invoice without a template must not match a mapping field that is still empty.
+		if not template:
+			return None
 		for entry in VAT_RETURN_SETTING_FIELD_MAP:
 			if entry["reference_doctype"] != reference_doctype:
 				continue
