@@ -60,10 +60,6 @@
   "input_goods_import",
   "vat_rates_section",
   "vat_rates",
-  "sars_efiling_section",
-  "sars_efiling_username",
-  "column_break_24",
-  "sars_efiling_password",
   "vat_report_settings_section",
   "default_vat_report_company",
   "column_break_29",
@@ -408,28 +404,6 @@
    "reqd": 1
   },
   {
-   "fieldname": "sars_efiling_section",
-   "fieldtype": "Section Break",
-   "hidden": 1,
-   "label": "SARS e-Filing Integration"
-  },
-  {
-   "description": "Inactive placeholder for any future SARS integration.",
-   "fieldname": "sars_efiling_username",
-   "fieldtype": "Data",
-   "label": "SARS e-Filing Username"
-  },
-  {
-   "fieldname": "column_break_24",
-   "fieldtype": "Column Break"
-  },
-  {
-   "description": "Inactive placeholder for any future SARS integration.",
-   "fieldname": "sars_efiling_password",
-   "fieldtype": "Password",
-   "label": "SARS e-Filing Password"
-  },
-  {
    "fieldname": "vat_report_settings_section",
    "fieldtype": "Section Break",
    "label": "VAT Report Settings"
@@ -458,7 +432,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-04-24 12:00:00.000000",
+ "modified": "2026-12-20 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "SA VAT",
  "name": "South Africa VAT Settings",

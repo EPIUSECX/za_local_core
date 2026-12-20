@@ -38,6 +38,9 @@ Return*, revision 11, effective 12 May 2025.
   manual adjustment.
 - New Box 18 types from the guide: Credit Notes Issued, Debit Notes Received and
   Change in Accounting Basis.
+- South Africa VAT Settings no longer has the hidden, unused SARS eFiling username and
+  password fields. Patch `v1_7.remove_sars_efiling_credentials` deletes any saved password
+  and drops both columns, so no site keeps a SARS login it never used.
 
 ### VAT201 completeness
 

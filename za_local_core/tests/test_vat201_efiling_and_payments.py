@@ -298,3 +298,30 @@ class TestPaymentEndpoints(UnitTestCase):
 			with self.assertRaises(frappe.PermissionError) as raised:
 				call()
 			self.assertEqual("submit", str(raised.exception))
+
+
+class TestNoStoredSARSCredentials(UnitTestCase):
+	def test_vat_settings_hold_no_sars_login(self):
+		settings = json.loads(
+			(
+				PACKAGE_ROOT / "sa_vat/doctype/south_africa_vat_settings/south_africa_vat_settings.json"
+			).read_text()
+		)
+		self.assertEqual([], [f["fieldname"] for f in settings["fields"] if f["fieldtype"] == "Password"])
+		self.assertEqual([], [f["fieldname"] for f in settings["fields"] if "efiling" in f["fieldname"]])
+
+	def test_patch_clears_saved_passwords_and_drops_the_columns(self):
+		from za_local_core.patches.v1_7 import remove_sars_efiling_credentials as cleanup
+
+		with (
+			patch("frappe.db.delete") as delete,
+			patch("frappe.db.has_column", return_value=True),
+			patch("frappe.db.sql_ddl") as ddl,
+			patch("frappe.clear_cache"),
+		):
+			cleanup.execute()
+		delete.assert_called_once_with(
+			"__Auth", {"doctype": cleanup.DOCTYPE, "fieldname": ["in", cleanup.FIELDS]}
+		)
+		self.assertEqual(2, ddl.call_count)
+		self.assertIn("drop column `sars_efiling_password`", ddl.call_args_list[1].args[0])
