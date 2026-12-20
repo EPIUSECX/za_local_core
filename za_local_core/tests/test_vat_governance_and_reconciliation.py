@@ -276,6 +276,8 @@ class TestAppAPISecurity(UnitTestCase):
 			"submit_to_sars",
 			"get_summary_rows",
 			"get_linked_transaction_rows",
+			"get_efiling_fields",
+			"get_payment_candidates",
 		}
 	)
 	MUTATING: ClassVar[frozenset[str]] = frozenset(
@@ -290,6 +292,11 @@ class TestAppAPISecurity(UnitTestCase):
 			"sync_vat_accounts",
 			"get_vat_transactions",
 			"record_submission_receipt",
+			# Writes a private zip attached to the return.
+			"build_supporting_pack",
+			# Payments linked to an approved ZA Filing.
+			"add_payment",
+			"remove_payment",
 		}
 	)
 

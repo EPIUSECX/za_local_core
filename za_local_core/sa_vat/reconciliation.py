@@ -82,8 +82,14 @@ def enrich_invoice_rows(rows, invoice, taxes, tax_account, voucher_type: str) ->
 
 
 def enrich_journal_row(row, entry) -> None:
-	"""Snapshot one Journal Entry VAT leg, whose source is the posted GL row itself."""
+	"""Snapshot one Journal Entry VAT leg, whose source is the posted GL row itself.
+
+	Output VAT is measured credit less debit and input VAT debit less credit, as for invoices,
+	so a journal that raises output tax adds to the output fields instead of reducing them.
+	"""
 	amount = flt(entry.debit) - flt(entry.credit)
+	if (row.get("classification") or "").startswith("Output - "):
+		amount = -amount
 	row.update(
 		{
 			"source_rows_json": json.dumps([{"name": entry.name}], separators=(",", ":")),

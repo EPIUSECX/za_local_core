@@ -11,9 +11,31 @@ frappe.ui.form.on("VAT201 Return", {
 		if (frm.doc.docstatus === 1 && frm.doc.status === "Prepared") {
 			frm.set_intro(
 				__(
-					"Direct SARS electronic submission is not supported in this release. Review the return, export your working papers, and file manually through SARS eFiling.",
+					"Direct SARS electronic submission is not supported in this release. Key the return on SARS eFiling from eFiling Fields, then record SARS's response on the filing.",
 				),
 				"orange",
+			);
+		}
+		if (!frm.doc.__islocal) {
+			frm.add_custom_button(__("eFiling Fields"), () => show_efiling_fields(frm));
+		}
+		if (frm.doc.docstatus === 1) {
+			frm.add_custom_button(
+				__("Supporting Pack"),
+				() => {
+					frm.call({
+						method: "build_supporting_pack",
+						doc: frm.doc,
+						type: "POST",
+						freeze: true,
+						freeze_message: __("Building the supporting pack..."),
+					}).then((r) => {
+						if (!r.message) return;
+						frm.reload_doc();
+						window.open(r.message.file_url);
+					});
+				},
+				__("Exports"),
 			);
 		}
 		if (frm.doc.za_filing) {
@@ -219,4 +241,61 @@ function download_csv(filename, rows) {
 	link.download = filename;
 	link.click();
 	URL.revokeObjectURL(url);
+}
+
+function show_efiling_fields(frm) {
+	frm.call({ method: "get_efiling_fields", doc: frm.doc, type: "GET" }).then((r) => {
+		const data = r.message;
+		if (!data) return;
+		const money = (value) =>
+			value === null || value === undefined ? "" : format_currency(value, "ZAR");
+		const warnings = data.warnings.length
+			? `<div class="alert alert-warning"><b>${__("Check before keying")}</b><ul>${data.warnings
+					.map((warning) => `<li>${frappe.utils.escape_html(warning)}</li>`)
+					.join("")}</ul></div>`
+			: "";
+		const rows = data.fields
+			.map(
+				(row) => `<tr class="${row.source === "Not prepared" ? "text-muted" : ""}">
+					<td><b>${frappe.utils.escape_html(row.field)}</b></td>
+					<td>${frappe.utils.escape_html(row.label)}<div class="small text-muted">${frappe.utils.escape_html(
+						row.basis,
+					)}</div></td>
+					<td class="text-right">${money(row.amount)}</td>
+					<td>${frappe.utils.escape_html(row.source)}${
+						row.note ? `<div class="small text-muted">${frappe.utils.escape_html(row.note)}</div>` : ""
+					}</td>
+				</tr>`,
+			)
+			.join("");
+		const guide = data.guide;
+		const dialog = new frappe.ui.Dialog({
+			title: __("VAT201 eFiling Fields"),
+			size: "extra-large",
+			fields: [{ fieldtype: "HTML", fieldname: "sheet" }],
+			primary_action_label: __("Download CSV"),
+			primary_action() {
+				download_csv(
+					`${frm.doc.name}-efiling-fields.csv`,
+					[["Field", "Label", "Amount", "Basis", "Source", "Note"]].concat(
+						data.fields.map((row) => [row.field, row.label, row.amount ?? "", row.basis, row.source, row.note]),
+					),
+				);
+			},
+		});
+		dialog.fields_dict.sheet.$wrapper.html(`
+			${warnings}
+			<table class="table table-bordered table-sm">
+				<thead><tr><th>${__("Field")}</th><th>${__("Label")}</th><th class="text-right">${__(
+					"Amount",
+				)}</th><th>${__("Source")}</th></tr></thead>
+				<tbody>${rows}</tbody>
+			</table>
+			<p class="small text-muted">${__("Layout from SARS {0} revision {1}, effective {2}.", [
+				guide.document,
+				guide.revision,
+				frappe.datetime.str_to_user(guide.effective_date),
+			])}</p>`);
+		dialog.show();
+	});
 }

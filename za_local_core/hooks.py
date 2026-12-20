@@ -19,6 +19,10 @@ required_apps = ["erpnext"]
 after_install = "za_local_core.install.after_install"
 after_migrate = "za_local_core.install.after_migrate"
 
+# Ledger accounts each obligation's payments are posted against, so ZA Filing can suggest
+# the bank voucher that paid it. Other za_local apps add their own resolvers.
+za_filing_payment_accounts = ["za_local_core.sa_vat.filing.vat_payment_accounts"]
+
 # The wizard is the first point at which the real company currency exists, and
 # metrics seeded during install carry whatever default preceded it.
 setup_wizard_complete = "za_local_core.install.repair_core_metrics"

@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### VAT201 eFiling fields, adjustments and payments
+
+Checked against SARS GEN-ELEC-04-G01, *Guide to completing the Value Added Tax VAT201
+Return*, revision 11, effective 12 May 2025.
+
+- **Fields 10 to 18 from journals.** Five classifications for accounts used in
+  journals: `Output - F Change in use and export of second-hand goods` (Fields 10 and
+  11), `Output - G Other and imported services` (Field 12), `Input - E Change in use`
+  (Field 16), `Input - F Bad debts` (Field 17) and `Input - G Other` (Field 18). A
+  journal on such an account now reaches its field with the voucher, snapshot and GL
+  reconciliation behind it. The typed adjustments stay, labelled *Manual*, still need
+  evidence, and are added to the same fields.
+- **Journal output VAT sign.** A journal that credits output VAT was measured debit
+  less credit, like input VAT, so it reduced the output fields instead of adding to
+  them. Output rows are now measured credit less debit, as invoices already were.
+- **eFiling Fields.** A new button lists every VAT201 field in eFiling order, 1 to 20
+  and the diesel block, with its amount. It marks the fields the app does not prepare
+  (accommodation, diesel litres) and shows where the ledger VAT differs from eFiling's
+  own Field 4, 4A or 11 calculation. It also warns when credit notes are netted into the
+  supply or purchase fields (the guide lists them under Fields 18 and 12), and when a
+  manual Box 18 adjustment is typed as notional input or imported services (the guide
+  reports those in Fields 15 and 12). The summary CSV now follows the same layout.
+- **Supporting pack.** A submitted return can build a private zip: the eFiling
+  fields, every voucher with its field, party and VAT number, the filing, SARS response
+  and payments, the working paper, any adjustment evidence and a SHA-256 manifest.
+- **Payments on ZA Filing.** An approved filing takes the bank vouchers that paid it,
+  or the refund received, and shows Paid Amount, Outstanding Amount and Payment Status.
+  Link Payment suggests vouchers that touch the VAT ledgers or equal the amount
+  outstanding. A voucher links to one filing only. Linking needs submit permission on
+  ZA Filing. Paid Amount is no longer part of the review checksum; patch
+  `v1_7.drop_paid_amount_from_review_checksum` re-stamps reviewed drafts whose review
+  still matches.
+- The VAT201 working paper schema is now `v2`: it records Fields 10 to 18 and every
+  manual adjustment.
+- New Box 18 types from the guide: Credit Notes Issued, Debit Notes Received and
+  Change in Accounting Basis.
+
 ### VAT201 completeness
 
 - VAT that a Payment Entry or any voucher other than a Sales Invoice, a Purchase

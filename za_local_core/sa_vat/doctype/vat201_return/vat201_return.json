@@ -47,11 +47,14 @@
   "other_goods_services_input_imported",
   "other_goods_services_input",
   "change_in_use_input",
+  "total_change_in_use_input",
   "bad_debts_input",
+  "total_bad_debts_input",
   "other_input_adjustment",
   "other_input_adjustment_type",
   "adjustment_evidence",
   "adjustment_evidence_sha256",
+  "total_other_input",
   "column_break_19",
   "total_input_tax",
   "section_break_21",
@@ -59,9 +62,12 @@
   "standard_rated_output_non_capital",
   "standard_rated_output_capital",
   "standard_rated_output",
+  "change_in_use_supplies",
+  "total_change_in_use_output",
   "change_in_use_output",
   "bad_debts_output",
   "other_output",
+  "total_other_output",
   "column_break_27",
   "total_output_tax",
   "section_break_29",
@@ -332,24 +338,40 @@
   {
    "fieldname": "change_in_use_input",
    "fieldtype": "Currency",
-   "label": "Change in Use Input Tax"
+   "label": "Manual Change in Use Input Tax",
+   "description": "Evidenced manual adjustment added to Field 16. Prefer a journal on an account classified Input - E."
+  },
+  {
+   "fieldname": "total_change_in_use_input",
+   "fieldtype": "Currency",
+   "label": "Box 16 Change in Use Input Tax",
+   "read_only": 1,
+   "description": "Field 16: VAT from journals classified Input - E plus the manual change-in-use input tax."
   },
   {
    "fieldname": "bad_debts_input",
    "fieldtype": "Currency",
-   "label": "Bad Debts Input Tax"
+   "label": "Manual Bad Debts Input Tax",
+   "description": "Evidenced manual adjustment added to Field 17. Prefer a journal on an account classified Input - F."
+  },
+  {
+   "fieldname": "total_bad_debts_input",
+   "fieldtype": "Currency",
+   "label": "Box 17 Bad Debts Input Tax",
+   "read_only": 1,
+   "description": "Field 17: VAT from journals classified Input - F plus the manual bad-debt input tax. Invoice-basis vendors only."
   },
   {
    "description": "Box 18: approved other deductible input tax adjustments supported by practitioner evidence.",
    "fieldname": "other_input_adjustment",
    "fieldtype": "Currency",
-   "label": "Box 18 Other Input Tax Adjustment"
+   "label": "Manual Box 18 Other Input Tax Adjustment"
   },
   {
    "fieldname": "other_input_adjustment_type",
    "fieldtype": "Select",
    "label": "Box 18 Adjustment Type",
-   "options": "\nSecond-hand Goods Notional Input\nImported Services Adjustment\nOther Approved Input Adjustment"
+   "options": "\nCredit Notes Issued\nDebit Notes Received\nChange in Accounting Basis\nOther Approved Input Adjustment\nSecond-hand Goods Notional Input\nImported Services Adjustment"
   },
   {
    "description": "Private practitioner-approved evidence for Box 18 and other manual VAT adjustments.",
@@ -363,6 +385,13 @@
    "label": "Adjustment Evidence SHA-256",
    "read_only": 1,
    "description": "Recorded automatically from the attached file when you save. It is the tamper-evidence record: if the attachment is ever replaced, the stored digest no longer matches and approval is refused."
+  },
+  {
+   "fieldname": "total_other_input",
+   "fieldtype": "Currency",
+   "label": "Box 18 Other Input Tax",
+   "read_only": 1,
+   "description": "Field 18: VAT from journals classified Input - G plus the manual Box 18 adjustment."
   },
   {
    "fieldname": "column_break_19",
@@ -402,19 +431,43 @@
    "read_only": 1
   },
   {
+   "fieldname": "change_in_use_supplies",
+   "fieldtype": "Currency",
+   "label": "Box 10 Change in Use and Export of Second-hand Goods",
+   "read_only": 1,
+   "description": "Field 10: VAT-inclusive consideration from journals on accounts classified Output - F."
+  },
+  {
+   "fieldname": "total_change_in_use_output",
+   "fieldtype": "Currency",
+   "label": "Box 11 Output Tax on Change in Use",
+   "read_only": 1,
+   "description": "Field 11: VAT from journals classified Output - F plus the manual change-in-use output tax."
+  },
+  {
    "fieldname": "change_in_use_output",
    "fieldtype": "Currency",
-   "label": "Change in Use Output Tax"
+   "label": "Manual Change in Use Output Tax",
+   "description": "Evidenced manual adjustment added to Field 11. Prefer a journal on an account classified Output - F, which also gives Field 10."
   },
   {
    "fieldname": "bad_debts_output",
    "fieldtype": "Currency",
-   "label": "Bad Debts Output Tax"
+   "label": "Manual Bad Debts Recovered Output Tax",
+   "description": "Evidenced manual adjustment added to Field 12: VAT on irrecoverable debts later recovered."
   },
   {
    "fieldname": "other_output",
    "fieldtype": "Currency",
-   "label": "Other Output Tax"
+   "label": "Manual Other Output Tax",
+   "description": "Evidenced manual adjustment added to Field 12. Prefer a journal on an account classified Output - G."
+  },
+  {
+   "fieldname": "total_other_output",
+   "fieldtype": "Currency",
+   "label": "Box 12 Other and Imported Services",
+   "read_only": 1,
+   "description": "Field 12: VAT from journals classified Output - G plus the manual bad-debt recovery and other output tax."
   },
   {
    "fieldname": "column_break_27",
@@ -454,7 +507,8 @@
   {
    "fieldname": "diesel_refund",
    "fieldtype": "Currency",
-   "label": "Diesel Refund"
+   "label": "Diesel Refund",
+   "description": "Total diesel refund only. Litres for Fields 21 to 37 are entered on eFiling."
   },
   {
    "fieldname": "total_amount_payable",
@@ -572,7 +626,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-04-24 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SA VAT",
  "name": "VAT201 Return",

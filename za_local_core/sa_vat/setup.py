@@ -16,6 +16,11 @@ CLASSIFICATION_OPTIONS = "\n".join(
 		"Input - B Capital goods imported",
 		"Input - C Other goods supplied to you (excl capital goods)",
 		"Input - D Other goods imported (excl capital goods)",
+		"Output - F Change in use and export of second-hand goods",
+		"Output - G Other and imported services",
+		"Input - E Change in use",
+		"Input - F Bad debts",
+		"Input - G Other",
 		"SARS Payment/Receipt",
 	]
 )

@@ -13,12 +13,17 @@ from za_local_core.governance import APPROVAL_ROLES
 SALES_STANDARD_CLASSIFICATIONS = {
 	"Output - A Standard rate (excl capital goods)",
 	"Output - B Standard rate (only capital goods)",
+	"Output - F Change in use and export of second-hand goods",
+	"Output - G Other and imported services",
 }
 PURCHASE_INPUT_CLASSIFICATIONS = {
 	"Input - A Capital goods and/or services supplied to you (local)",
 	"Input - B Capital goods imported",
 	"Input - C Other goods supplied to you (excl capital goods)",
 	"Input - D Other goods imported (excl capital goods)",
+	"Input - E Change in use",
+	"Input - F Bad debts",
+	"Input - G Other",
 }
 
 
@@ -162,7 +167,7 @@ def record_submission_receipt(
 def build_working_paper(vat_return) -> dict:
 	"""Serialize only immutable VAT201 values needed for statutory reconstruction."""
 	return {
-		"schema": "za-local-finance/vat201-working-paper/v1",
+		"schema": "za-local-finance/vat201-working-paper/v2",
 		"vat201_return": vat_return.name,
 		"company": vat_return.company,
 		"vat_registration_number": vat_return.vat_registration_number,
@@ -178,6 +183,12 @@ def build_working_paper(vat_return) -> dict:
 		"reconciliation_difference": flt(vat_return.reconciliation_difference, 9),
 		"reconciliation_status": vat_return.reconciliation_status,
 		"declared": {
+			"change_in_use_supplies": flt(vat_return.get("change_in_use_supplies"), 9),
+			"total_change_in_use_output": flt(vat_return.get("total_change_in_use_output"), 9),
+			"total_other_output": flt(vat_return.get("total_other_output"), 9),
+			"total_change_in_use_input": flt(vat_return.get("total_change_in_use_input"), 9),
+			"total_bad_debts_input": flt(vat_return.get("total_bad_debts_input"), 9),
+			"total_other_input": flt(vat_return.get("total_other_input"), 9),
 			"total_output_tax": flt(vat_return.total_output_tax, 9),
 			"total_input_tax": flt(vat_return.total_input_tax, 9),
 			"vat_payable": flt(vat_return.vat_payable, 9),
@@ -187,6 +198,12 @@ def build_working_paper(vat_return) -> dict:
 		"manual_adjustment": {
 			"type": vat_return.other_input_adjustment_type,
 			"amount": flt(vat_return.other_input_adjustment, 9),
+			"change_in_use_output": flt(vat_return.get("change_in_use_output"), 9),
+			"bad_debts_output": flt(vat_return.get("bad_debts_output"), 9),
+			"other_output": flt(vat_return.get("other_output"), 9),
+			"change_in_use_input": flt(vat_return.get("change_in_use_input"), 9),
+			"bad_debts_input": flt(vat_return.get("bad_debts_input"), 9),
+			"diesel_refund": flt(vat_return.get("diesel_refund"), 9),
 			"evidence": vat_return.adjustment_evidence,
 			"evidence_sha256": vat_return.adjustment_evidence_sha256,
 		},
@@ -241,3 +258,19 @@ def _validate_filing_configuration(vat_return, settings) -> None:
 		frappe.throw(_("Complete the filing controls before submitting: {0}.").format(", ".join(missing)))
 	if vat_return.filing_reviewer == vat_return.filing_approver:
 		frappe.throw(_("The filing reviewer and approver must be different users."))
+
+
+def vat_payment_accounts(filing) -> list[str]:
+	"""VAT ledgers a VAT201 payment or refund is posted against (``za_filing_payment_accounts`` hook)."""
+	company = frappe.db.get_value("VAT201 Return", {"za_filing": filing.name, "docstatus": 1}, "company")
+	if not company:
+		return []
+	from za_local_core.sa_vat.setup import get_input_vat_accounts
+
+	name = frappe.db.get_value("South Africa VAT Settings", {"company": company}, "name")
+	if not name:
+		return []
+	settings = frappe.get_doc("South Africa VAT Settings", name)
+	accounts = [settings.output_vat_account, *get_input_vat_accounts(settings)]
+	accounts.extend(row.account for row in settings.get("vat_accounts") or [])
+	return [account for account in accounts if account]

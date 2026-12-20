@@ -108,7 +108,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Classification",
-   "options": "\nOutput - A Standard rate (excl capital goods)\nOutput - B Standard rate (only capital goods)\nOutput - C Zero Rated (excl goods exported)\nOutput - D Zero Rated (only goods exported)\nOutput - E Exempt\nInput - A Capital goods and/or services supplied to you (local)\nInput - B Capital goods imported\nInput - C Other goods supplied to you (excl capital goods)\nInput - D Other goods imported (excl capital goods)\nSARS Payment/Receipt",
+   "options": "\nOutput - A Standard rate (excl capital goods)\nOutput - B Standard rate (only capital goods)\nOutput - C Zero Rated (excl goods exported)\nOutput - D Zero Rated (only goods exported)\nOutput - E Exempt\nInput - A Capital goods and/or services supplied to you (local)\nInput - B Capital goods imported\nInput - C Other goods supplied to you (excl capital goods)\nInput - D Other goods imported (excl capital goods)\nOutput - F Change in use and export of second-hand goods\nOutput - G Other and imported services\nInput - E Change in use\nInput - F Bad debts\nInput - G Other\nSARS Payment/Receipt",
    "read_only_depends_on": "eval: doc.is_cancelled"
   },
   {

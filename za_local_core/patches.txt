@@ -19,3 +19,4 @@ za_local_core.patches.v1_5.strip_company_from_vat_tax_descriptions
 za_local_core.patches.v1_5.link_filings_to_calendar
 za_local_core.patches.v1_5.grant_checklist_access
 za_local_core.patches.v1_6.repair_module_first_navigation
+za_local_core.patches.v1_7.drop_paid_amount_from_review_checksum

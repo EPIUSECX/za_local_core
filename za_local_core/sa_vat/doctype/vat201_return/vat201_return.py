@@ -7,6 +7,7 @@ from frappe.utils import cint, flt, formatdate, getdate, today
 
 from za_local_core.governance import stamp_evidence_checksum, validate_private_evidence
 from za_local_core.localisation import is_south_african_company
+from za_local_core.sa_vat.efiling import LEGACY_BOX_18_TYPES, build_efiling_fields, build_supporting_pack
 from za_local_core.sa_vat.filing import create_filing, record_submission_receipt
 from za_local_core.sa_vat.periods import (
 	LEGACY_PERIOD_BY_CATEGORY,
@@ -34,6 +35,11 @@ INPUT_CAPITAL_LOCAL = "Input - A Capital goods and/or services supplied to you (
 INPUT_CAPITAL_IMPORTED = "Input - B Capital goods imported"
 INPUT_OTHER_LOCAL = "Input - C Other goods supplied to you (excl capital goods)"
 INPUT_OTHER_IMPORTED = "Input - D Other goods imported (excl capital goods)"
+OUTPUT_CHANGE_IN_USE = "Output - F Change in use and export of second-hand goods"
+OUTPUT_OTHER = "Output - G Other and imported services"
+INPUT_CHANGE_IN_USE = "Input - E Change in use"
+INPUT_BAD_DEBTS = "Input - F Bad debts"
+INPUT_OTHER = "Input - G Other"
 SARS_PAYMENT_RECEIPT = "SARS Payment/Receipt"
 CLASSIFIED = "Classified"
 NEEDS_REVIEW = "Needs Review"
@@ -52,6 +58,11 @@ READ_VOUCHER_TYPES = ("Sales Invoice", "Purchase Invoice", "Journal Entry")
 
 CAPITAL_INPUT_CLASSIFICATIONS = {INPUT_CAPITAL_LOCAL, INPUT_CAPITAL_IMPORTED}
 IMPORTED_INPUT_CLASSIFICATIONS = {INPUT_CAPITAL_IMPORTED, INPUT_OTHER_IMPORTED}
+
+
+def is_output_classification(classification: str | None) -> bool:
+	"""Output rows carry VAT on the credit side of the ledger; input rows on the debit side."""
+	return (classification or "").startswith("Output - ")
 
 
 def flag_input_vat_ledger_mismatch(rows, taxes, settings) -> None:
@@ -236,6 +247,16 @@ class VAT201Return(Document):
 		)
 		if flt(self.other_input_adjustment) and not self.other_input_adjustment_type:
 			frappe.throw(_("Select the Box 18 Adjustment Type."))
+		legacy_field = LEGACY_BOX_18_TYPES.get(self.other_input_adjustment_type or "")
+		if legacy_field and flt(self.other_input_adjustment) and self.docstatus == 0:
+			frappe.msgprint(
+				_(
+					"The SARS VAT201 guide reports {0} in Field {1}, not Field 18. Confirm the field with "
+					"the VAT practitioner, or post the adjustment through a classified journal."
+				).format(self.other_input_adjustment_type, legacy_field),
+				indicator="orange",
+				alert=True,
+			)
 		validate_private_evidence(
 			self,
 			"adjustment_evidence",
@@ -286,6 +307,19 @@ class VAT201Return(Document):
 			flt(row.incl_tax_amount) for row in transactions if row.classification == OUTPUT_EXEMPT
 		)
 
+		def tax_for(classification):
+			return sum(flt(row.tax_amount) for row in transactions if row.classification == classification)
+
+		# Fields 10 to 12 and 16 to 18: classified journals plus any evidenced manual adjustment.
+		self.change_in_use_supplies = sum(
+			flt(row.incl_tax_amount) for row in transactions if row.classification == OUTPUT_CHANGE_IN_USE
+		)
+		self.total_change_in_use_output = tax_for(OUTPUT_CHANGE_IN_USE) + flt(self.change_in_use_output)
+		self.total_other_output = tax_for(OUTPUT_OTHER) + flt(self.bad_debts_output) + flt(self.other_output)
+		self.total_change_in_use_input = tax_for(INPUT_CHANGE_IN_USE) + flt(self.change_in_use_input)
+		self.total_bad_debts_input = tax_for(INPUT_BAD_DEBTS) + flt(self.bad_debts_input)
+		self.total_other_input = tax_for(INPUT_OTHER) + flt(self.get("other_input_adjustment"))
+
 		self.standard_rated_supplies = flt(self.standard_rated_supplies_non_capital) + flt(
 			self.standard_rated_supplies_capital
 		)
@@ -307,16 +341,15 @@ class VAT201Return(Document):
 
 		self.total_output_tax = (
 			flt(self.standard_rated_output)
-			+ flt(self.change_in_use_output)
-			+ flt(self.bad_debts_output)
-			+ flt(self.other_output)
+			+ flt(self.total_change_in_use_output)
+			+ flt(self.total_other_output)
 		)
 		self.total_input_tax = (
 			flt(self.capital_goods_input)
 			+ flt(self.other_goods_services_input)
-			+ flt(self.change_in_use_input)
-			+ flt(self.bad_debts_input)
-			+ flt(self.get("other_input_adjustment"))
+			+ flt(self.total_change_in_use_input)
+			+ flt(self.total_bad_debts_input)
+			+ flt(self.total_other_input)
 		)
 		if self.total_output_tax > self.total_input_tax:
 			self.vat_payable = self.total_output_tax - self.total_input_tax
@@ -440,59 +473,21 @@ class VAT201Return(Document):
 	def get_summary_rows(self):
 		self.check_permission("read")
 		return [
-			{
-				"box": "1",
-				"label": "Standard rated supplies (non-capital)",
-				"amount": self.standard_rated_supplies_non_capital,
-			},
-			{
-				"box": "1A",
-				"label": "Standard rated supplies (capital goods)",
-				"amount": self.standard_rated_supplies_capital,
-			},
-			{"box": "2", "label": "Zero rated supplies (local)", "amount": self.zero_rated_supplies_local},
-			{
-				"box": "2A",
-				"label": "Zero rated supplies (exports)",
-				"amount": self.zero_rated_supplies_exported,
-			},
-			{"box": "3", "label": "Exempt supplies", "amount": self.exempt_supplies},
-			{
-				"box": "4",
-				"label": "Output tax on standard rated supplies",
-				"amount": self.standard_rated_output_non_capital,
-			},
-			{
-				"box": "4A",
-				"label": "Output tax on capital goods",
-				"amount": self.standard_rated_output_capital,
-			},
-			{
-				"box": "14",
-				"label": "Input tax on capital goods (local)",
-				"amount": self.capital_goods_input_local,
-			},
-			{
-				"box": "14A",
-				"label": "Input tax on capital goods (imported)",
-				"amount": self.capital_goods_input_imported,
-			},
-			{
-				"box": "15",
-				"label": "Input tax on other goods and services (local)",
-				"amount": self.other_goods_services_input_local,
-			},
-			{
-				"box": "15A",
-				"label": "Input tax on other goods and services (imported)",
-				"amount": self.other_goods_services_input_imported,
-			},
-			{"box": "18", "label": "Other input tax adjustments", "amount": self.other_input_adjustment},
-			{"box": "A", "label": "Total output tax", "amount": self.total_output_tax},
-			{"box": "B", "label": "Total input tax", "amount": self.total_input_tax},
-			{"box": "PAYABLE", "label": "VAT payable", "amount": self.vat_payable},
-			{"box": "REFUND", "label": "VAT refundable", "amount": self.vat_refundable},
+			{"box": row["field"], "label": row["label"], "amount": row["amount"]}
+			for row in build_efiling_fields(self)["fields"]
 		]
+
+	@frappe.whitelist(methods=["GET"])
+	def get_efiling_fields(self):
+		"""Every VAT201 field in eFiling order, for keying the return and checking it."""
+		self.check_permission("read")
+		return build_efiling_fields(self)
+
+	@frappe.whitelist(methods=["POST"])
+	def build_supporting_pack(self):
+		"""Zip the evidence SARS asks for when it verifies this return."""
+		self.check_permission("read")
+		return build_supporting_pack(self)
 
 	@frappe.whitelist(methods=["GET"])
 	def get_linked_transaction_rows(self):
@@ -834,6 +829,9 @@ class VAT201Return(Document):
 							classification = SARS_PAYMENT_RECEIPT
 							debug.append("Matched bank/cash settlement pattern")
 
+					if is_output_classification(classification):
+						# Output VAT is a credit: report it, and its consideration, as positive.
+						tax_amount, incl_tax_amount = -tax_amount, -incl_tax_amount
 					transaction = self.make_transaction_row(
 						voucher_type="Journal Entry",
 						voucher_no=voucher_no,
@@ -867,7 +865,8 @@ class VAT201Return(Document):
 						tax_account_debit=flt(entry.debit),
 						tax_account_credit=flt(entry.credit),
 						tax_amount=0,
-						incl_tax_amount=flt(entry.debit) if side == "debit" else -flt(entry.credit),
+						incl_tax_amount=(flt(entry.debit) - flt(entry.credit))
+						* (-1 if is_output_classification(classification) else 1),
 						classification=classification,
 						classification_status=CLASSIFIED,
 						classification_debugging=f"Classified directly from account {entry.account}",
