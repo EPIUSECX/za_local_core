@@ -79,10 +79,8 @@ frappe.ui.form.on("VAT201 Return", {
 			}, __("Exports"));
 
 			frm.add_custom_button(__("Export Summary CSV"), function () {
-				frm.call({
+				call_saved_return(frm, {
 					method: "get_summary_rows",
-					type: "GET",
-					doc: frm.doc,
 					callback(r) {
 						if (!r.message) return;
 						const rows = [["Box", "Label", "Amount"]].concat(
@@ -94,10 +92,8 @@ frappe.ui.form.on("VAT201 Return", {
 			}, __("Exports"));
 
 			frm.add_custom_button(__("Export Linked Transactions CSV"), function () {
-				frm.call({
+				call_saved_return(frm, {
 					method: "get_linked_transaction_rows",
-					type: "GET",
-					doc: frm.doc,
 					callback(r) {
 						if (!r.message) return;
 						const rows = [[
@@ -226,6 +222,20 @@ function update_submission_period(frm) {
 	}
 }
 
+// frm.call with `doc` on a GET request puts the whole return, with every linked transaction, in
+// the URL, which web servers refuse (HTTP 414). Send its name and let the server load it.
+function call_saved_return(frm, { method, callback }) {
+	if (frm.is_dirty()) {
+		frappe.throw(__("Please save the return first."));
+	}
+	return frappe.call({
+		method: "run_doc_method",
+		type: "GET",
+		args: { dt: frm.doc.doctype, dn: frm.doc.name, method },
+		callback,
+	});
+}
+
 function download_csv(filename, rows) {
 	const csv = rows
 		.map((row) =>
@@ -244,7 +254,7 @@ function download_csv(filename, rows) {
 }
 
 function show_efiling_fields(frm) {
-	frm.call({ method: "get_efiling_fields", doc: frm.doc, type: "GET" }).then((r) => {
+	call_saved_return(frm, { method: "get_efiling_fields" }).then((r) => {
 		const data = r.message;
 		if (!data) return;
 		const money = (value) =>
