@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 - 2026-12-27
 
 ### VAT201 eFiling fields, adjustments and payments
 
