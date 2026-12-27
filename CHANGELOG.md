@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.1 - 2026-12-27
+
+### Fixed
+
+- **eFiling Fields**, **Export Summary CSV** and **Export Linked Transactions CSV**
+  failed on any VAT201 Return with more than a few linked transactions. They sent the
+  whole document in a GET address, which web servers refuse with HTTP 414. They now
+  send the return's name, and ask for unsaved changes to be saved first.
+  Reported and fixed by Sahil Haridas.
+- **Link Payment** on a ZA Filing sent the whole filing in a GET address in the same way.
+  It now sends the filing's name.
+
 ## 2.1.0 - 2026-12-27
 
 ### VAT201 eFiling fields, adjustments and payments
@@ -93,10 +105,6 @@ which is retired. The suite is now two apps: this one, and payroll and HR.
 
 ### Fixed
 
-- **eFiling Fields**, **Export Summary CSV** and **Export Linked Transactions CSV**
-  failed on any VAT201 Return with more than a few linked transactions. They sent the
-  whole document in a GET address, which web servers refuse with HTTP 414. They now
-  send the return's name, and ask for unsaved changes to be saved first.
 - SA Labour and SA COIDA lost their Desk sidebar and desktop icons after the
   payroll merge in `za_local_payroll` 2.0.0. `WORKSPACE_SPECS` still attributed
   them to the retired `za_local_workplace`, and `get_available_workspaces` filters

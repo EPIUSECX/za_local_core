@@ -17,7 +17,15 @@ frappe.ui.form.on("ZA Filing", {
 });
 
 function link_payment(frm) {
-	frm.call({ method: "get_payment_candidates", doc: frm.doc, type: "GET" }).then((r) => {
+	// Not frm.call with `doc`: on a GET request that puts the whole filing in the URL, which
+	// web servers refuse (HTTP 414) once it is long. Send its name; the server loads it.
+	frappe
+		.call({
+			method: "run_doc_method",
+			type: "GET",
+			args: { dt: frm.doc.doctype, dn: frm.doc.name, method: "get_payment_candidates" },
+		})
+		.then((r) => {
 		const candidates = r.message || [];
 		const linked = frm.doc.payments || [];
 		const dialog = new frappe.ui.Dialog({

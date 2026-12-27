@@ -24,6 +24,24 @@ class TestRPCContract(IntegrationTestCase):
 		for endpoint in (get_company_readiness, is_wiki_available, get_guide_status):
 			self.assertIn(_allowed_methods(endpoint), ({"GET"}, {"GET", "QUERY"}))
 
+	def test_no_form_sends_a_whole_document_in_a_get_request(self):
+		"""``frm.call`` with ``doc`` on a GET request puts the document, child rows and
+		all, in the URL. Web servers refuse a long one with HTTP 414, so the call works
+		on a small document and fails on a real one. Send the name through
+		``run_doc_method`` with ``dt`` and ``dn`` instead."""
+		from pathlib import Path
+
+		offenders = []
+		for path in Path(frappe.get_app_path("za_local_core")).rglob("*.js"):
+			if "node_modules" in path.parts:
+				continue
+			source = path.read_text(encoding="utf-8")
+			for call in re.finditer(r"\.call\(\{.*?\}\)", source, flags=re.DOTALL):
+				text = call.group(0)
+				if re.search(r"\bdoc:\s*frm\.doc\b", text) and re.search(r"type:\s*['\"]GET['\"]", text):
+					offenders.append(f"{path.name}: {text[:60]!r}")
+		self.assertEqual([], offenders)
+
 	def test_desk_page_states_an_http_method_each_endpoint_allows(self):
 		"""``frappe.call`` defaults to POST, and Frappe rejects a method an endpoint
 		does not allow as "Not permitted" -- which reads like a role problem and is
